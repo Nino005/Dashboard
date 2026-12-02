@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La mia giornata</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#0c0c0f;--text:#f2f4f8;--muted:#8a8f9c;--accent:#60a5fa;--line:#1f1f26;--ok:#4ade80;--now:#fbbf24;--err:#f87171}
+html{height:100%;font-size:1.05vw}
+*{box-sizing:border-box}
+body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.wrap{height:100%;padding:1.6rem 1.6rem 2.6rem;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:1.4rem}
+.col{display:flex;flex-direction:column;gap:1.4rem;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:1.6rem;padding:1.6rem;min-height:0}
+.grow{flex:1;overflow:hidden}
+h2{font-size:1rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:0 0 1rem;font-weight:600}
+#time{font-size:8.4rem;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+#date{font-size:1.9rem;color:var(--muted);text-transform:capitalize;margin-top:.6rem}
+#greet{font-size:2.4rem;font-weight:600;margin-top:1rem}
+.wrow{display:flex;gap:1rem}
+.wbox{flex:1;background:var(--bg);border-radius:1.2rem;padding:1rem;text-align:center}
+.wbox .lb{font-size:.95rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:700}
+.wbox .i{font-size:3.2rem;line-height:1.1;margin:.2rem 0}
+.wbox .tt{font-size:2.2rem;font-weight:700}
+.wbox .sm{color:var(--muted);font-size:1rem;margin-top:.3rem}
+.hours{display:flex;gap:.5rem;margin-top:1rem}
+.hr{flex:1;background:var(--bg);border-radius:.9rem;padding:.55rem .2rem;text-align:center;font-size:.95rem}
+.hr b{display:block;color:var(--muted);font-weight:600}
+.hr span{display:block;font-size:1.5rem;margin:.1rem 0}
+.hr small{display:block;color:var(--muted)}
+.ev{display:flex;gap:1.1rem;padding:1rem 0;border-top:1px solid var(--line)}
+.ev:first-of-type{border-top:0;padding-top:0}
+.hour{min-width:5.6rem;font-size:1.7rem;font-weight:700;font-variant-numeric:tabular-nums}
+.hour small{display:block;font-size:1.15rem;color:var(--muted);font-weight:400}
+.t{font-size:1.7rem;font-weight:600;line-height:1.2}
+.loc{color:var(--muted);font-size:1.1rem;margin-top:.2rem}
+.tag{display:inline-block;font-size:1rem;padding:.15rem .7rem;border-radius:99px;margin-top:.5rem;border:1px solid var(--line);color:var(--muted)}
+.ev.now .tag{color:var(--now);border-color:var(--now)}
+.ev.now .t{color:var(--now)}
+.ev.done{opacity:.45}
+.ev.done .tag{color:var(--ok);border-color:var(--ok)}
+.empty{color:var(--muted);font-size:1.5rem;padding:1rem 0}
+.day h3{margin:1rem 0 .2rem;font-size:1.25rem;text-transform:capitalize}
+.day:first-of-type h3{margin-top:0}
+.day .w{font-weight:400;color:var(--muted);font-size:1.05rem;float:right}
+.wk{display:flex;gap:.8rem;padding:.25rem 0;font-size:1.1rem}
+.wk .h{min-width:3.1rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.wk.free{color:var(--muted)}
+.vtxt{font-size:1.6rem;line-height:1.35;font-weight:600}
+.foot{position:fixed;left:1.6rem;right:1.6rem;bottom:calc(.6rem + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:center;font-size:.9rem;color:var(--muted)}
+.foot .err{color:var(--err)}
+.foot a,.foot button{font:inherit;font-size:.9rem;color:var(--muted);background:transparent;text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:.15rem .8rem;margin-left:.6rem;cursor:pointer}
+@media (max-aspect-ratio:1/1){html{font-size:2.3vw}body{overflow:auto}.wrap{grid-template-columns:1fr;height:auto;padding-bottom:4rem}#time{font-size:9rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="col">
+    <div class="card" id="clockcard"><div id="time">--:--</div><div id="date"></div><div id="greet"></div></div>
+    <div class="card grow"><h2>Meteo · Colli a Volturno</h2><div class="wrow" id="weather"></div><div class="hours" id="hours"></div></div>
+  </div>
+  <div class="col"><div class="card grow"><h2>Impegni di oggi</h2><div id="today"></div></div></div>
+  <div class="col">
+    <div class="card grow"><h2>Prossimi 3 giorni</h2><div id="week"></div></div>
+    <div class="card"><h2>Scrittura del giorno</h2><div id="verse"></div></div>
+  </div>
+</div>
+<div class="foot"><span id="fresh"></span><span><button id="fs">⛶ Schermo intero</button><a id="wa" target="_blank" rel="noopener">Invia su WhatsApp</a></span></div>
+<script>
+var TZ="Europe/Rome",D=null,mode="auto",failed=false;
+var ICON=function(c){return c===0?"☀️":c<=2?"⛅":c===3?"☁️":c<=48?"🌫️":c<=57?"🌦️":c<=67?"🌧️":c<=77?"🌨️":c<=82?"🌧️":c<=86?"🌨️":"⛈️"};
+var fmt=new Intl.DateTimeFormat("en-GB",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+function parts(d){var o={};fmt.formatToParts(d).forEach(function(p){o[p.type]=p.value});return {key:o.year+"-"+o.month+"-"+o.day,hm:o.hour+":"+o.minute,h:+o.hour,m:+o.minute}}
+function keyPlus(k,n){var p=k.split("-"),d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+n,12));return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0")}
+function keyDate(k){return new Date(k+"T12:00:00Z")}
+function mins(h){var p=h.split(":");return +p[0]*60+ +p[1]}
+function el(c,t){var e=document.createElement("div");e.className=c;if(t!=null)e.textContent=t;return e}
+function eventsFor(k){return(D&&D.events||[]).filter(function(e){return e.key===k}).map(function(e){return [e.s,e.e,e.t,e.l,e.all]})}
+function dayWx(k){return D&&D.weather&&D.weather.daily.filter(function(d){return d.key===k})[0]}
+function wbox(label,k,cur){
+  var b=el("wbox"),w=dayWx(k);b.appendChild(el("lb",label));
+  if(!w){b.appendChild(el("tt","—"));return b}
+  b.appendChild(el("i",ICON(cur?cur.code:w.code)));
+  b.appendChild(el("tt",Math.round(cur?cur.temp:w.max)+"°"));
+  b.appendChild(el("sm","min "+Math.round(w.min)+"° · max "+Math.round(w.max)+"° · pioggia "+w.pp+"%"));
+  return b;
+}
+function evRow(e,cur){
+  var c="ev",tag="";
+  if(cur!=null&&!e[4]){var st=mins(e[0]),en=mins(e[1]);
+    if(cur>=en){c+=" done";tag="Concluso"}else if(cur>=st){c+=" now";tag="In corso · finisce tra "+(en-cur)+" min"}
+    else{var d=st-cur;tag="Tra "+(d>=60?Math.floor(d/60)+" h "+(d%60)+" min":d+" min")}}
+  var r=el(c),h=el("hour",e[4]?"Tutto il giorno":e[0]);
+  if(e[4])h.style.fontSize="1.2rem";else{var sm=document.createElement("small");sm.textContent=e[1];h.appendChild(sm)}
+  var b=el("");b.appendChild(el("t",e[2]));if(e[3])b.appendChild(el("loc",e[3]));
+  if(tag){var s=document.createElement("span");s.className="tag";s.textContent=tag;b.appendChild(s)}
+  r.appendChild(h);r.appendChild(b);return r;
+}
+function vtxt(t){var e=el("vtxt",t),n=t.length;e.style.fontSize=n>260?"1.15rem":n>140?"1.35rem":"1.6rem";return e}
+function render(){
+  var n=new Date(),p=parts(n),cur=p.h*60+p.m;
+  
+  document.getElementById("time").textContent=p.hm;
+  document.getElementById("date").textContent=keyDate(p.key).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+  document.getElementById("greet").textContent=p.h<6?"Buonanotte":p.h<13?"Buongiorno":p.h<18?"Buon pomeriggio":"Buonasera";
+  var wx=document.getElementById("weather");wx.innerHTML="";
+  wx.appendChild(wbox("Oggi",p.key,D&&D.weather&&D.weather.current));wx.appendChild(wbox("Domani",keyPlus(p.key,1)));
+  var hs=document.getElementById("hours");hs.innerHTML="";
+  var nowS=p.key+"T"+p.hm.slice(0,2)+":00";
+  ((D&&D.weather&&D.weather.hourly)||[]).filter(function(x){return x.t>=nowS}).slice(0,8).forEach(function(x){
+    var c=el("hr");c.appendChild(el("",x.t.slice(11,16))).style.cssText="color:var(--muted);font-weight:600";
+    c.appendChild(el("",ICON(x.code))).style.fontSize="1.5rem";c.appendChild(el("",Math.round(x.temp)+"°")).style.fontWeight="700";
+    c.appendChild(el("",x.pp+"%")).style.cssText="color:var(--muted)";hs.appendChild(c)});
+  var box=document.getElementById("today");box.innerHTML="";var te=eventsFor(p.key);
+  if(!D||!D.events){box.appendChild(el("empty","Calendario non disponibile."))}
+  else{if(!te.length)box.appendChild(el("empty","Nessun impegno in programma oggi."));te.forEach(function(e){box.appendChild(evRow(e,cur))})}
+  var wk=document.getElementById("week");wk.innerHTML="";
+  for(var i=1;i<=3;i++){var k=keyPlus(p.key,i),day=el("day"),t=document.createElement("h3");
+    t.textContent=keyDate(k).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
+    var w=dayWx(k);if(w){var sp=document.createElement("span");sp.className="w";sp.textContent=ICON(w.code)+" "+Math.round(w.max)+"° / "+Math.round(w.min)+"°";t.appendChild(sp)}
+    day.appendChild(t);var ev=eventsFor(k);if(!ev.length)day.appendChild(el("wk free","Libero"));
+    ev.forEach(function(e){var r=el("wk");r.appendChild(el("h",e[4]?"Giorno":e[0]));r.appendChild(el("",e[2]));day.appendChild(r)});wk.appendChild(day)}
+  var vb=document.getElementById("verse");vb.innerHTML="";
+  if(D&&D.verse&&D.verse.date===p.key)vb.appendChild(vtxt(D.verse.text));else vb.appendChild(el("empty","Non disponibile oggi."));
+  var f=document.getElementById("fresh");f.className="";
+  if(failed){f.className="err";f.textContent="Dati non raggiungibili: riprovo a breve"}
+  else if(D){var age=(Date.now()-new Date(D.updated).getTime())/60000,q=parts(new Date(D.updated));
+    if(D.errors&&D.errors.length){f.className="err";f.textContent="Problema: "+D.errors.join(" | ")}
+    else if(age>45){f.className="err";f.textContent="Dati fermi alle "+q.hm+": controlla GitHub Actions"}
+    else f.textContent="Aggiornato alle "+q.hm}
+  document.getElementById("wa").href="https://wa.me/?text="+encodeURIComponent("Giornata di oggi:\n"+(te.length?te.map(function(e){return "• "+(e[4]?"Tutto il giorno":e[0]+"-"+e[1])+" "+e[2]}).join("\n"):"nessun impegno"));
+}
+function load(){fetch("data.json?"+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){D=j;failed=false;render()}).catch(function(){failed=true;render()})}
+
+(function(){var b=document.getElementById("fs"),d=document.documentElement,can=document.fullscreenEnabled||document.webkitFullscreenEnabled;
+  function upd(){b.style.display=(!can||document.fullscreenElement||document.webkitFullscreenElement)?"none":""}
+  b.onclick=function(){try{var r=(d.requestFullscreen||d.webkitRequestFullscreen).call(d);if(r&&r.catch)r.catch(function(){})}catch(e){}};
+  document.addEventListener("fullscreenchange",upd);document.addEventListener("webkitfullscreenchange",upd);upd()})();
+render();load();setInterval(render,10000);setInterval(load,60000);
+setTimeout(function(){location.reload()},6*3600000);
+</script>
+</body>
+</html>
